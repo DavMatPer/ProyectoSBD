@@ -230,22 +230,50 @@ CREATE TABLE IF NOT EXISTS unidad  (
     id_material INT NOT NULL,
     fecha_entrada  DATE NOT NULL,
     fecha_vencimiento DATE NULL,
-    estado_unidad BOOLEAN DEFAULT true,
+    estado_unidad BOOLEAN DEFAULT true not null,
     
-    CONSTRAINT fk_material
+    CONSTRAINT fk_material_unidad
 		FOREIGN KEY (id_material) REFERENCES materiales(id_material)
 );
 
 CREATE TABLE IF NOT EXISTS bodega  (
-	id_unidad INT PRIMARY KEY AUTO_INCREMENT,
-    id_material INT NOT NULL,
-    fecha_entrada  DATE NOT NULL,
-    fecha_vencimiento DATE NULL,
-    estado_unidad BOOLEAN DEFAULT true,
-    
-    CONSTRAINT fk_material
-		FOREIGN KEY (id_material) REFERENCES materiales(id_material)
+	id_bodega INT PRIMARY KEY AUTO_INCREMENT,
+    direccion text 
 );
+
+
+CREATE TABLE IF NOT EXISTS r_unidad_bodega  (
+	id_r_unidad_bodega INT PRIMARY KEY AUTO_INCREMENT,
+    id_unidad INT NOT NULL,
+    id_bodega INT NOT NULL,
+    esta_en_bodega BOOLEAN NOT NULL,
+    
+    CONSTRAINT fk_unidad
+		FOREIGN KEY (id_unidad) REFERENCES unidad( id_unidad),
+	CONSTRAINT fk_bodega
+		FOREIGN KEY (id_bodega) REFERENCES bodega( id_bodega)
+);
+
+CREATE TABLE IF NOT EXISTS detalle_mov (
+	id_detalle_mov INT PRIMARY KEY AUTO_INCREMENT,
+    cantidad INT NOT NULL CHECK (cantidad > 0),
+    fecha DATE NOT NULL,
+    id_movimiento INT NOT NULL,
+    CONSTRAINT fk_mov_detalle_mov
+		FOREIGN KEY (id_movimiento) REFERENCES movimientos(id_movimiento)
+);
+
+CREATE TABLE IF NOT EXISTS r_unidad_detalle_mov (
+	id_r_unidadD_detalle_mov INT PRIMARY KEY AUTO_INCREMENT,
+    id_unidad INT NOT NULL,
+    id_detalle_mov INT NOT NULL,
+    
+    CONSTRAINT fk_unidad_r_detalle_mov
+		FOREIGN KEY (id_unidad) REFERENCES unidad( id_unidad),
+	CONSTRAINT fk_detalle_mov_r_unidad
+		FOREIGN KEY (id_detalle_mov) REFERENCES detalle_mov( id_detalle_mov)
+);
+
 
 
 
