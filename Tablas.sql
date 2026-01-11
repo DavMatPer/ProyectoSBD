@@ -70,3 +70,138 @@ CREATE TABLE IF NOT EXISTS consumibles (
         FOREIGN KEY (id_material) REFERENCES materiales(id_material)
         ON DELETE CASCADE
 );
+
+
+
+-- Creacion clase padre
+create table movimientos (
+	id_movimiento int primary key,
+    -- Discriminador de tipo
+    tipo_material enum('Compra', 'Retorno', 'Despacho', 'Perdida')
+);
+
+create table proveedor (
+	ruc char(13) primary key,
+    nombre_empresa varchar(120) not null,
+    numero_contacto varchar(20) not null
+);
+
+create table usuario (
+	id_usuario int primary key auto_increment,
+    nombre varchar(100) not null,
+    telefono varchar(20) not null,
+    correo varchar(250) not null,
+    ocupacion varchar (50) not null
+);
+
+create table compra (
+	id_movimiento int primary key,
+    id_usuario int not null,
+    costo_total decimal(10,2) not null,
+    
+    constraint fk_compra_mov 
+		foreign key (id_movimiento)
+	references movimientos(id_movimiento),
+    
+    constraint fk_compra_usuario
+		foreign key (id_usuario)
+	references usuario(id_usuario)
+    on delete cascade
+);
+
+create table detalle_compra (
+	id_detalle_compra int auto_increment primary key,
+    fecha_compra date not null,
+    precio_unitario decimal(10,2) not null,
+    cantidad int not null,
+    id_movimiento int not null,
+    id_material int not null,
+    
+    constraint fk_detalle_compra 
+		foreign key (id_movimiento)
+	references compra(id_movimiento),
+    
+    constraint fk_material_detalle 
+		foreign key (id_material)
+	references materiales(id_material)
+    on delete cascade
+);
+
+create table venta (
+	ruc char(13) not null,
+    id_movimiento int not null,
+    
+	constraint fk_venta_proveedor 
+		foreign key (ruc)
+	references proveedor(ruc),
+    
+    constraint fk_compra_venta
+		foreign key (id_movimiento)
+	references compra(id_movimiento)
+    on delete cascade
+);
+
+create table perdida (
+	id_movimiento int primary key,
+    reporte text not null,
+    id_usuario int not null,
+    
+    constraint fk_perdida_mov 
+		foreign key (id_movimiento)
+	references movimientos(id_movimiento),
+    
+    constraint fk_usuario_perdida
+		foreign key (id_usuario)
+	references usuario(id_usuario)
+    on delete cascade
+);
+
+create table obra (
+	id_obra int primary key,
+    presupuesto_inicial decimal(10,2) not null,
+    estado_obra boolean not null,
+    id_usuario int not null,
+    
+    constraint fk_usuario_obra
+		foreign key (id_usuario)
+	references usuario(id_usuario)
+    on delete cascade
+);
+
+create table despacho (
+	id_movimiento int primary key,
+    id_usuario int not null,
+    id_obra int not null,
+    
+    constraint fk_despacho_mov 
+		foreign key (id_movimiento)
+	references movimientos(id_movimiento),
+    
+    constraint fk_despacho_usuario 
+		foreign key (id_usuario)
+	references usuario(id_usuario),
+    
+    constraint fk_despacho_obra
+		foreign key (id_obra)
+	references obra(id_obra)
+    
+);
+
+create table retorno (
+	id_movimiento int primary key,
+    id_usuario int not null,
+    id_obra int not null,
+    
+    constraint fk_retorno_mov 
+		foreign key (id_movimiento)
+	references movimientos(id_movimiento),
+    
+    constraint fk_retorno_usuario 
+		foreign key (id_usuario)
+	references usuario(id_usuario),
+    
+    constraint fk_retorno_obra
+		foreign key (id_obra)
+	references obra(id_obra)
+);
+
