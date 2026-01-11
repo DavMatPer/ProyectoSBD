@@ -74,19 +74,19 @@ CREATE TABLE IF NOT EXISTS consumibles (
 
 
 -- Creacion clase padre
-create table movimientos (
+create table if not exists movimientos (
 	id_movimiento int primary key,
     -- Discriminador de tipo
     tipo_material enum('Compra', 'Retorno', 'Despacho', 'Perdida')
 );
 
-create table proveedor (
+create table if not exists proveedor (
 	ruc char(13) primary key,
     nombre_empresa varchar(120) not null,
     numero_contacto varchar(20) not null
 );
 
-create table usuario (
+create table if not exists usuario (
 	id_usuario int primary key auto_increment,
     nombre varchar(100) not null,
     telefono varchar(20) not null,
@@ -94,7 +94,7 @@ create table usuario (
     ocupacion varchar (50) not null
 );
 
-create table compra (
+create table if not exists compra (
 	id_movimiento int primary key,
     id_usuario int not null,
     costo_total decimal(10,2) not null,
@@ -109,7 +109,7 @@ create table compra (
     on delete cascade
 );
 
-create table detalle_compra (
+create table if not exists detalle_compra (
 	id_detalle_compra int auto_increment primary key,
     fecha_compra date not null,
     precio_unitario decimal(10,2) not null,
@@ -127,7 +127,7 @@ create table detalle_compra (
     on delete cascade
 );
 
-create table venta (
+create table if not exists venta (
 	ruc char(13) not null,
     id_movimiento int not null,
     
@@ -141,7 +141,7 @@ create table venta (
     on delete cascade
 );
 
-create table perdida (
+create table if not exists perdida (
 	id_movimiento int primary key,
     reporte text not null,
     id_usuario int not null,
@@ -156,7 +156,7 @@ create table perdida (
     on delete cascade
 );
 
-create table obra (
+create table if not exists obra (
 	id_obra int primary key,
     presupuesto_inicial decimal(10,2) not null,
     estado_obra boolean not null,
@@ -168,7 +168,7 @@ create table obra (
     on delete cascade
 );
 
-create table despacho (
+create table if not exists despacho (
 	id_movimiento int primary key,
     id_usuario int not null,
     id_obra int not null,
@@ -187,7 +187,7 @@ create table despacho (
     
 );
 
-create table retorno (
+create table if not exists retorno (
 	id_movimiento int primary key,
     id_usuario int not null,
     id_obra int not null,
@@ -204,4 +204,48 @@ create table retorno (
 		foreign key (id_obra)
 	references obra(id_obra)
 );
+
+
+CREATE TABLE IF NOT EXISTS detalle_requerimiento  (
+	id_detalle_requerimiento INT PRIMARY KEY AUTO_INCREMENT,
+    id_obra INT NOT NULL,
+    id_material INT NOT NULL,
+    cantidad INT NOT NULL CONSTRAINT chk_cantidad CHECK (cantidad > 0),
+    fecha_actualizacion  DATE NOT NULL,
+    fecha_anterior_actualizacion DATE NOT NULL,
+    cantidad_faltante INT NOT NULL  CONSTRAINT chk_cantidad_faltante CHECK (cantidad_faltante > 0),
+    
+    CONSTRAINT fk_material
+		FOREIGN KEY (id_material) REFERENCES materiales(id_material),
+	CONSTRAINT fk_obra
+		FOREIGN KEY (id_obra) REFERENCES obra(id_obra),
+	CONSTRAINT chk_cantidades
+		CHECK (cantidad >= cantidad_faltante),
+	CONSTRAINT chk_actualizaciones
+		CHECK (fecha_actualizacion >= fecha_anterior_actualizacion)
+);
+
+CREATE TABLE IF NOT EXISTS unidad  (
+	id_unidad INT PRIMARY KEY AUTO_INCREMENT,
+    id_material INT NOT NULL,
+    fecha_entrada  DATE NOT NULL,
+    fecha_vencimiento DATE NULL,
+    estado_unidad BOOLEAN DEFAULT true,
+    
+    CONSTRAINT fk_material
+		FOREIGN KEY (id_material) REFERENCES materiales(id_material)
+);
+
+CREATE TABLE IF NOT EXISTS bodega  (
+	id_unidad INT PRIMARY KEY AUTO_INCREMENT,
+    id_material INT NOT NULL,
+    fecha_entrada  DATE NOT NULL,
+    fecha_vencimiento DATE NULL,
+    estado_unidad BOOLEAN DEFAULT true,
+    
+    CONSTRAINT fk_material
+		FOREIGN KEY (id_material) REFERENCES materiales(id_material)
+);
+
+
 
