@@ -1,48 +1,48 @@
-Create DATABASE if not exists Proyecto_SBD;
+CREATE DATABASE IF NOT EXISTS Proyecto_SBD;
+USE Proyecto_SBD;
 
--- Tabla de materiales
+-- ======================================================
+-- 1. TABLAS DE CONFIGURACIÓN Y CLASIFICACIÓN
+-- ======================================================
 
--- Creando tablas padres
-USE proyecto_sbd;
+-- Nueva tabla para predefinir medidas (Normalización)
+CREATE TABLE IF NOT EXISTS unidades_medida (
+    id_unidad_medida INT PRIMARY KEY AUTO_INCREMENT,
+    nombre_unidad VARCHAR(30) NOT NULL UNIQUE
+);
 
-select * from consumibles;
-
-
-CREATE TABLE if not exists materiales (
-	id_material int primary key auto_increment,
-    cantidad_actual INT NOT NULL CHECK (cantidad_actual >= 0),
-    cantidad_minima INT NOT NULL CHECK (cantidad_minima >= 0) ,
-    unidad_medida VARCHAR(30) NOT NULL,
-    -- Discriminador de tipo
-    tipo_material ENUM('Griferia', 'Soporteria', 'Tuberia', 'Consumible')
-	);
-    
 CREATE TABLE IF NOT EXISTS familia (
-	id_familia  int primary key auto_increment,
+    id_familia INT PRIMARY KEY AUTO_INCREMENT,
     material VARCHAR(50) NOT NULL,
     uso VARCHAR(50) NOT NULL,
     CONSTRAINT uq_nombre_familia UNIQUE (material, uso)
-    ); 
-    
+); 
+
 CREATE TABLE IF NOT EXISTS caracteristicas (
-	id_caracteristica  int primary key auto_increment,
-    id_familia int NOT NULL,
+    id_caracteristica INT PRIMARY KEY AUTO_INCREMENT,
+    id_familia INT NOT NULL,
     medida FLOAT(7,2) NOT NULL CHECK (medida >= 0),
-    CONSTRAINT fk_familia
-		FOREIGN KEY (id_familia)REFERENCES familia(id_familia)
-        ON DELETE CASCADE, -- SI SE ELIMINA EL REGISTRO PADRE SE ELIMINAN LOS HIJOS
-	CONSTRAINT uq_caracteristica UNIQUE (id_familia, medida)
-    );
-    
--- crear sub_tipos
+    CONSTRAINT fk_familia FOREIGN KEY (id_familia) REFERENCES familia(id_familia) ON DELETE CASCADE,
+    CONSTRAINT uq_caracteristica UNIQUE (id_familia, medida)
+);
+
+CREATE TABLE IF NOT EXISTS materiales (
+    id_material INT PRIMARY KEY AUTO_INCREMENT,
+    cantidad_actual INT NOT NULL CHECK (cantidad_actual >= 0),
+    cantidad_minima INT NOT NULL CHECK (cantidad_minima >= 0),
+    id_unidad_medida INT NOT NULL, -- Relación a la nueva tabla
+    tipo_material ENUM('Griferia', 'Soporteria', 'Tuberia', 'Consumible') NOT NULL,
+    CONSTRAINT fk_material_unidad_medida 
+        FOREIGN KEY (id_unidad_medida) REFERENCES unidades_medida(id_unidad_medida)
+);
+
+-- Especializaciones de materiales (RF 3.2)
 CREATE TABLE IF NOT EXISTS griferia (
     id_material INT PRIMARY KEY,
     medida FLOAT(7,2) NOT NULL CHECK (medida >= 0),
     descripcion VARCHAR(50) NOT NULL,
     tipo VARCHAR(30) NOT NULL,
-    CONSTRAINT fk_griferia_material 
-        FOREIGN KEY (id_material) REFERENCES materiales(id_material)
-        ON DELETE CASCADE
+    CONSTRAINT fk_griferia_material FOREIGN KEY (id_material) REFERENCES materiales(id_material) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS soporteria (
@@ -50,248 +50,168 @@ CREATE TABLE IF NOT EXISTS soporteria (
     material VARCHAR(50) NOT NULL,
     medida FLOAT(7,2) NOT NULL CHECK (medida >= 0),
     tipo VARCHAR(30) NOT NULL,
-    CONSTRAINT fk_soporteria_material 
-        FOREIGN KEY (id_material) REFERENCES materiales(id_material)
-        ON DELETE CASCADE
+    CONSTRAINT fk_soporteria_material FOREIGN KEY (id_material) REFERENCES materiales(id_material) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS tuberias_accesorios (
     id_material INT PRIMARY KEY,
-    es_tuberia BOOLEAN NOT NULL, -- si es tuberia marca true
+    es_tuberia BOOLEAN NOT NULL,
     id_caracteristica INT NOT NULL,
-    CONSTRAINT fk_tuberia_material 
-        FOREIGN KEY (id_material) REFERENCES materiales(id_material)
-        ON DELETE CASCADE,
-    CONSTRAINT fk_tuberia_caracteristica
-        FOREIGN KEY (id_caracteristica) REFERENCES caracteristicas(id_caracteristica)
+    CONSTRAINT fk_tuberia_material FOREIGN KEY (id_material) REFERENCES materiales(id_material) ON DELETE CASCADE,
+    CONSTRAINT fk_tuberia_caracteristica FOREIGN KEY (id_caracteristica) REFERENCES caracteristicas(id_caracteristica)
 );
 
 CREATE TABLE IF NOT EXISTS consumibles (
-	id_material INT PRIMARY KEY,
+    id_material INT PRIMARY KEY,
     descripcion VARCHAR(30) NOT NULL,
-    CONSTRAINT fk_consumible_material 
-        FOREIGN KEY (id_material) REFERENCES materiales(id_material)
-        ON DELETE CASCADE
+    CONSTRAINT fk_consumible_material FOREIGN KEY (id_material) REFERENCES materiales(id_material) ON DELETE CASCADE
 );
 
+-- ======================================================
+-- 2. ACTORES Y GESTIÓN DE COMPRAS (Cabecera Asociativa)
+-- ======================================================
 
-
--- Creacion clase padre
-create table if not exists movimientos (
-	id_movimiento int primary key,
-    -- Discriminador de tipo
-    tipo_material enum('Compra', 'Retorno', 'Despacho', 'Perdida')
+CREATE TABLE IF NOT EXISTS proveedor (
+    ruc CHAR(13) PRIMARY KEY,
+    nombre_empresa VARCHAR(120) NOT NULL UNIQUE,
+    numero_contacto VARCHAR(20) NOT NULL
 );
 
-create table if not exists proveedor (
-	ruc char(13) primary key,
-    nombre_empresa varchar(120) not null,
-    numero_contacto varchar(20) not null
+CREATE TABLE IF NOT EXISTS usuario (
+    id_usuario INT PRIMARY KEY AUTO_INCREMENT,
+    nombre VARCHAR(100) NOT NULL,
+    telefono VARCHAR(20) NOT NULL,
+    correo VARCHAR(250) NOT NULL UNIQUE,
+    ocupacion VARCHAR(50) NOT NULL
 );
 
-create table if not exists usuario (
-	id_usuario int primary key auto_increment,
-    nombre varchar(100) not null,
-    telefono varchar(20) not null,
-    correo varchar(250) not null,
-    ocupacion varchar (50) not null
+-- Compra como Entidad Asociativa (Usuario <-> Proveedor)
+CREATE TABLE IF NOT EXISTS compra (
+    id_compra INT PRIMARY KEY AUTO_INCREMENT,
+    id_usuario INT NOT NULL,
+    ruc CHAR(13) NOT NULL,
+    fecha_compra DATE NOT NULL,
+    costo_total DECIMAL(10,2) NOT NULL CONSTRAINT chk_costo CHECK (costo_total >= 0),
+    CONSTRAINT fk_compra_usuario FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE,
+    CONSTRAINT fk_compra_proveedor FOREIGN KEY (ruc) REFERENCES proveedor(ruc)
 );
 
-create table if not exists compra (
-	id_compra int primary key auto_increment,
-    id_usuario int not null,
-    costo_total decimal(10,2) not null,
-    
-    constraint fk_compra_usuario
-		foreign key (id_usuario)
-	references usuario(id_usuario)
-    on delete cascade
+CREATE TABLE IF NOT EXISTS detalle_compra (
+    id_detalle_compra INT AUTO_INCREMENT PRIMARY KEY,
+    precio_unitario DECIMAL(10,2) NOT NULL CONSTRAINT chk_precio CHECK (precio_unitario > 0),
+    cantidad INT NOT NULL CONSTRAINT chk_cantidad_detalle CHECK (cantidad > 0),
+    id_compra INT NOT NULL,
+    id_material INT NOT NULL,
+    CONSTRAINT fk_detalle_compra_cabecera FOREIGN KEY (id_compra) REFERENCES compra(id_compra) ON DELETE CASCADE,
+    CONSTRAINT fk_material_detalle FOREIGN KEY (id_material) REFERENCES materiales(id_material) ON DELETE CASCADE
 );
 
-create table if not exists detalle_compra (
-	id_detalle_compra int auto_increment primary key,
-    fecha_compra date not null,
-    precio_unitario decimal(10,2) not null,
-    cantidad int not null,
-    id_compra int not null,
-    id_material int not null,
-    
-    constraint fk_detalle_compra 
-		foreign key (id_compra)
-	references compra(id_compra),
-    
-    constraint fk_material_detalle 
-		foreign key (id_material)
-	references materiales(id_material)
-    on delete cascade
+-- ======================================================
+-- 3. MOVIMIENTOS E INVENTARIO
+-- ======================================================
+
+CREATE TABLE IF NOT EXISTS movimientos (
+    id_movimiento INT PRIMARY KEY AUTO_INCREMENT,
+    tipo_movimiento ENUM('Recepcion', 'Retorno', 'Despacho', 'Perdida') NOT NULL,
+    fecha_movimiento DATE NOT NULL
 );
 
-create table if not exists venta (
-	ruc char(13) not null,
-    id_compra int not null,
-    
-	constraint fk_venta_proveedor 
-		foreign key (ruc)
-	references proveedor(ruc),
-    
-    constraint fk_compra_venta
-		foreign key (id_compra)
-	references compra(id_compra)
-    on delete cascade
+CREATE TABLE IF NOT EXISTS recepcion (
+    id_movimiento INT PRIMARY KEY,
+    id_compra INT NOT NULL,
+    id_usuario INT NOT NULL,
+    CONSTRAINT fk_recepcion_mov FOREIGN KEY (id_movimiento) REFERENCES movimientos(id_movimiento),
+    CONSTRAINT fk_usuario_recepcion FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE,
+    CONSTRAINT fk_compra_recepcion FOREIGN KEY (id_compra) REFERENCES compra(id_compra)
 );
 
-create table if not exists recepcion(
-	id_movimiento int primary key,
-    id_compra int not null,
-    id_usuario int not null,
-    
-    constraint fk_recepcion_mov 
-		foreign key (id_movimiento)
-	references movimientos(id_movimiento),
-    
-    constraint fk_usuario_recepcion
-		foreign key (id_usuario)
-	references usuario(id_usuario)
-    on delete cascade,
-    
-    constraint fk_compra_recepcion
-		foreign key (id_compra)
-	references compra(id_compra)
+CREATE TABLE IF NOT EXISTS perdida (
+    id_movimiento INT PRIMARY KEY,
+    reporte TEXT NOT NULL,
+    id_usuario INT NOT NULL,
+    CONSTRAINT fk_perdida_mov FOREIGN KEY (id_movimiento) REFERENCES movimientos(id_movimiento),
+    CONSTRAINT fk_usuario_perdida FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
 );
 
-create table if not exists perdida (
-	id_movimiento int primary key,
-    reporte text not null,
-    id_usuario int not null,
-    
-    constraint fk_perdida_mov 
-		foreign key (id_movimiento)
-	references movimientos(id_movimiento),
-    
-    constraint fk_usuario_perdida
-		foreign key (id_usuario)
-	references usuario(id_usuario)
-    on delete cascade
+CREATE TABLE IF NOT EXISTS obra (
+    id_obra INT PRIMARY KEY AUTO_INCREMENT,
+    presupuesto_inicial DECIMAL(10,2) NOT NULL CONSTRAINT chk_presupuesto CHECK (presupuesto_inicial >= 0),
+    estado_obra BOOLEAN NOT NULL, 
+    id_usuario INT NOT NULL,
+    CONSTRAINT fk_usuario_obra FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
 );
 
-create table if not exists obra (
-	id_obra int primary key,
-    presupuesto_inicial decimal(10,2) not null,
-    estado_obra boolean not null,
-    id_usuario int not null,
-    
-    constraint fk_usuario_obra
-		foreign key (id_usuario)
-	references usuario(id_usuario)
-    on delete cascade
+CREATE TABLE IF NOT EXISTS despacho (
+    id_movimiento INT PRIMARY KEY,
+    id_usuario INT NOT NULL,
+    id_obra INT NOT NULL,
+    CONSTRAINT fk_despacho_mov FOREIGN KEY (id_movimiento) REFERENCES movimientos(id_movimiento),
+    CONSTRAINT fk_despacho_usuario FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario),
+    CONSTRAINT fk_despacho_obra FOREIGN KEY (id_obra) REFERENCES obra(id_obra)
 );
 
-create table if not exists despacho (
-	id_movimiento int primary key,
-    id_usuario int not null,
-    id_obra int not null,
-    
-    constraint fk_despacho_mov 
-		foreign key (id_movimiento)
-	references movimientos(id_movimiento),
-    
-    constraint fk_despacho_usuario 
-		foreign key (id_usuario)
-	references usuario(id_usuario),
-    
-    constraint fk_despacho_obra
-		foreign key (id_obra)
-	references obra(id_obra)
-    
+CREATE TABLE IF NOT EXISTS retorno (
+    id_movimiento INT PRIMARY KEY,
+    id_usuario INT NOT NULL,
+    id_obra INT NOT NULL,
+    CONSTRAINT fk_retorno_mov FOREIGN KEY (id_movimiento) REFERENCES movimientos(id_movimiento),
+    CONSTRAINT fk_retorno_usuario FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario),
+    CONSTRAINT fk_retorno_obra FOREIGN KEY (id_obra) REFERENCES obra(id_obra)
 );
 
-create table if not exists retorno (
-	id_movimiento int primary key,
-    id_usuario int not null,
-    id_obra int not null,
-    
-    constraint fk_retorno_mov 
-		foreign key (id_movimiento)
-	references movimientos(id_movimiento),
-    
-    constraint fk_retorno_usuario 
-		foreign key (id_usuario)
-	references usuario(id_usuario),
-    
-    constraint fk_retorno_obra
-		foreign key (id_obra)
-	references obra(id_obra)
-);
+-- ======================================================
+-- 4. REQUERIMIENTOS Y CONTROL DE LOTES
+-- ======================================================
 
-
-CREATE TABLE IF NOT EXISTS detalle_requerimiento  (
-	id_detalle_requerimiento INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS detalle_requerimiento (
+    id_detalle_requerimiento INT PRIMARY KEY AUTO_INCREMENT,
     id_obra INT NOT NULL,
     id_material INT NOT NULL,
     cantidad INT NOT NULL CONSTRAINT chk_cantidad CHECK (cantidad > 0),
-    fecha_actualizacion  DATE NOT NULL,
+    fecha_actualizacion DATE NOT NULL,
     fecha_anterior_actualizacion DATE NOT NULL,
-    cantidad_faltante INT NOT NULL  CONSTRAINT chk_cantidad_faltante CHECK (cantidad_faltante > 0),
-    
-    CONSTRAINT fk_material
-		FOREIGN KEY (id_material) REFERENCES materiales(id_material),
-	CONSTRAINT fk_obra
-		FOREIGN KEY (id_obra) REFERENCES obra(id_obra),
-	CONSTRAINT chk_cantidades
-		CHECK (cantidad >= cantidad_faltante),
-	CONSTRAINT chk_actualizaciones
-		CHECK (fecha_actualizacion >= fecha_anterior_actualizacion)
+    cantidad_faltante INT NOT NULL CONSTRAINT chk_cantidad_faltante CHECK (cantidad_faltante >= 0),
+    CONSTRAINT fk_material_req FOREIGN KEY (id_material) REFERENCES materiales(id_material),
+    CONSTRAINT fk_obra_req FOREIGN KEY (id_obra) REFERENCES obra(id_obra),
+    CONSTRAINT chk_cantidades CHECK (cantidad >= cantidad_faltante),
+    CONSTRAINT chk_actualizaciones CHECK (fecha_actualizacion >= fecha_anterior_actualizacion)
 );
 
-CREATE TABLE IF NOT EXISTS unidad  (
-	id_unidad INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS unidad (
+    id_unitad INT PRIMARY KEY AUTO_INCREMENT,
     id_material INT NOT NULL,
-    fecha_entrada  DATE NOT NULL,
+    fecha_entrada DATE NOT NULL,
     fecha_vencimiento DATE NULL,
-    estado_unidad BOOLEAN DEFAULT true not null,
-    
-    CONSTRAINT fk_material_unidad
-		FOREIGN KEY (id_material) REFERENCES materiales(id_material)
+    estado_unidad BOOLEAN DEFAULT TRUE NOT NULL,
+    CONSTRAINT fk_material_unidad FOREIGN KEY (id_material) REFERENCES materiales(id_material)
 );
 
-CREATE TABLE IF NOT EXISTS bodega  (
-	id_bodega INT PRIMARY KEY AUTO_INCREMENT,
-    direccion text 
+CREATE TABLE IF NOT EXISTS bodega (
+    id_bodega INT PRIMARY KEY AUTO_INCREMENT,
+    direccion VARCHAR(100) NOT NULL
 );
 
-
-CREATE TABLE IF NOT EXISTS r_unidad_bodega  (
-	id_r_unidad_bodega INT PRIMARY KEY AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS r_unidad_bodega (
+    id_r_unidad_bodega INT PRIMARY KEY AUTO_INCREMENT,
     id_unidad INT NOT NULL,
     id_bodega INT NOT NULL,
     esta_en_bodega BOOLEAN NOT NULL,
-    
-    CONSTRAINT fk_unidad
-		FOREIGN KEY (id_unidad) REFERENCES unidad( id_unidad),
-	CONSTRAINT fk_bodega
-		FOREIGN KEY (id_bodega) REFERENCES bodega( id_bodega)
+    CONSTRAINT fk_unidad_bod FOREIGN KEY (id_unidad) REFERENCES unidad(id_unitad),
+    CONSTRAINT fk_bodega_rel FOREIGN KEY (id_bodega) REFERENCES bodega(id_bodega)
 );
 
 CREATE TABLE IF NOT EXISTS detalle_mov (
-	id_detalle_mov INT PRIMARY KEY AUTO_INCREMENT,
+    id_detalle_mov INT PRIMARY KEY AUTO_INCREMENT,
     cantidad INT NOT NULL CHECK (cantidad > 0),
     fecha DATE NOT NULL,
     id_movimiento INT NOT NULL,
-    CONSTRAINT fk_mov_detalle_mov
-		FOREIGN KEY (id_movimiento) REFERENCES movimientos(id_movimiento)
+    CONSTRAINT fk_mov_detalle_mov FOREIGN KEY (id_movimiento) REFERENCES movimientos(id_movimiento)
 );
 
 CREATE TABLE IF NOT EXISTS r_unidad_detalle_mov (
-	id_r_unidadD_detalle_mov INT PRIMARY KEY AUTO_INCREMENT,
+    id_r_unidadD_detalle_mov INT PRIMARY KEY AUTO_INCREMENT,
     id_unidad INT NOT NULL,
     id_detalle_mov INT NOT NULL,
-    
-    CONSTRAINT fk_unidad_r_detalle_mov
-		FOREIGN KEY (id_unidad) REFERENCES unidad( id_unidad),
-	CONSTRAINT fk_detalle_mov_r_unidad
-		FOREIGN KEY (id_detalle_mov) REFERENCES detalle_mov( id_detalle_mov)
+    CONSTRAINT fk_unidad_r_detalle FOREIGN KEY (id_unidad) REFERENCES unidad(id_unitad),
+    CONSTRAINT fk_detalle_mov_r_unid FOREIGN KEY (id_detalle_mov) REFERENCES detalle_mov(id_detalle_mov)
 );
-
-
-
-
