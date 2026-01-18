@@ -5,6 +5,8 @@ Create DATABASE if not exists Proyecto_SBD;
 -- Creando tablas padres
 USE proyecto_sbd;
 
+select * from consumibles;
+
 CREATE TABLE if not exists materiales (
 	id_material int primary key auto_increment,
     cantidad_actual INT NOT NULL CHECK (cantidad_actual >= 0),
@@ -95,13 +97,9 @@ create table if not exists usuario (
 );
 
 create table if not exists compra (
-	id_movimiento int primary key,
+	id_compra int primary key auto_increment,
     id_usuario int not null,
     costo_total decimal(10,2) not null,
-    
-    constraint fk_compra_mov 
-		foreign key (id_movimiento)
-	references movimientos(id_movimiento),
     
     constraint fk_compra_usuario
 		foreign key (id_usuario)
@@ -114,12 +112,12 @@ create table if not exists detalle_compra (
     fecha_compra date not null,
     precio_unitario decimal(10,2) not null,
     cantidad int not null,
-    id_movimiento int not null,
+    id_compra int not null,
     id_material int not null,
     
     constraint fk_detalle_compra 
-		foreign key (id_movimiento)
-	references compra(id_movimiento),
+		foreign key (id_compra)
+	references compra(id_compra),
     
     constraint fk_material_detalle 
 		foreign key (id_material)
@@ -129,16 +127,35 @@ create table if not exists detalle_compra (
 
 create table if not exists venta (
 	ruc char(13) not null,
-    id_movimiento int not null,
+    id_compra int not null,
     
 	constraint fk_venta_proveedor 
 		foreign key (ruc)
 	references proveedor(ruc),
     
     constraint fk_compra_venta
-		foreign key (id_movimiento)
-	references compra(id_movimiento)
+		foreign key (id_compra)
+	references compra(id_compra)
     on delete cascade
+);
+
+create table if not exists recepcion(
+	id_movimiento int primary key,
+    id_compra int not null,
+    id_usuario int not null,
+    
+    constraint fk_recepcion_mov 
+		foreign key (id_movimiento)
+	references movimientos(id_movimiento),
+    
+    constraint fk_usuario_recepcion
+		foreign key (id_usuario)
+	references usuario(id_usuario)
+    on delete cascade,
+    
+    constraint fk_compra_recepcion
+		foreign key (id_compra)
+	references compra(id_compra)
 );
 
 create table if not exists perdida (
