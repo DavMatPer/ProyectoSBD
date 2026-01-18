@@ -7,6 +7,7 @@ USE proyecto_sbd;
 
 select * from consumibles;
 
+
 CREATE TABLE if not exists materiales (
 	id_material int primary key auto_increment,
     cantidad_actual INT NOT NULL CHECK (cantidad_actual >= 0),
