@@ -49,3 +49,81 @@ BEGIN
 END &
 
 DELIMITER ;
+
+
+-- ======================================================
+-- PROCEDURE: Registro de despacho de materiales
+-- Descripción: Registra un despacho completo con validaciones
+--              y actualiza el stock e inventario
+-- ======================================================
+
+DELIMITER &
+
+CREATE PROCEDURE sp_registrar_despacho(
+    p_id_obra INT, 
+    p_id_usuario INT, 
+    p_id_material INT, 
+    p_id_unidad INT, 
+    p_cantidad INT
+)
+BEGIN
+    -- Declaración de variables
+    DECLARE v_id_movimiento INT; 
+    DECLARE v_cantidad_actual INT;
+    DECLARE v_estado_obra TINYINT(1);
+    DECLARE v_id_detalle_mov INT;
+    
+    -- Obtener cantidad actual del material
+    SELECT cantidad_actual INTO v_cantidad_actual
+    FROM materiales
+    WHERE id_material = p_id_material;
+    
+    -- Obtener estado de la obra
+    SELECT estado_obra INTO v_estado_obra
+    FROM obra
+    WHERE id_obra = p_id_obra;
+    
+    -- Verificación 1: Obra activa
+    IF v_estado_obra = 0 THEN
+        SIGNAL SQLSTATE '45000' 
+        SET MESSAGE_TEXT = 'La obra está terminada, no se puede despachar';
+    END IF;
+    
+    -- Verificación 2: Stock suficiente
+    IF v_cantidad_actual < p_cantidad THEN
+        SIGNAL SQLSTATE '45000' 
+        SET MESSAGE_TEXT = 'No hay suficiente stock, no se puede despachar';
+    END IF;
+    
+    -- Iniciar transacción
+    START TRANSACTION;
+    
+    -- Registrar movimiento
+    INSERT INTO movimientos (tipo_movimiento, fecha_movimiento) 
+    VALUES ('Despacho', CURDATE());
+    SELECT LAST_INSERT_ID() INTO v_id_movimiento;
+    
+    -- Registrar despacho
+    INSERT INTO despacho (id_movimiento, id_usuario, id_obra) 
+    VALUES (v_id_movimiento, p_id_usuario, p_id_obra);
+    
+    -- Registrar detalle del movimiento
+    INSERT INTO detalle_mov (cantidad, fecha, id_movimiento) 
+    VALUES (p_cantidad, CURDATE(), v_id_movimiento);
+    SELECT LAST_INSERT_ID() INTO v_id_detalle_mov;
+    
+    -- Relacionar unidad con detalle (activa el trigger)
+    INSERT INTO r_unidad_detalle_mov (id_unidad, id_detalle_mov) 
+    VALUES (p_id_unidad, v_id_detalle_mov);
+    
+    -- Actualizar requerimiento de la obra
+    UPDATE detalle_requerimiento
+    SET cantidad_faltante = cantidad_faltante - p_cantidad
+    WHERE id_obra = p_id_obra AND id_material = p_id_material;
+    
+    -- Confirmar transacción
+    COMMIT;
+    
+END &
+
+DELIMITER ;
