@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS tuberias_accesorios (
 CREATE TABLE IF NOT EXISTS consumibles (
     id_material INT PRIMARY KEY,
     descripcion VARCHAR(30) NOT NULL,
+    medida float(5,2) not null check (medida >= 0),
     CONSTRAINT fk_consumible_material FOREIGN KEY (id_material) REFERENCES materiales(id_material) ON DELETE CASCADE
 );
 
@@ -178,7 +179,7 @@ CREATE TABLE IF NOT EXISTS detalle_requerimiento (
 );
 
 CREATE TABLE IF NOT EXISTS unidad (
-    id_unitad INT PRIMARY KEY AUTO_INCREMENT,
+    id_unidad INT PRIMARY KEY AUTO_INCREMENT,
     id_material INT NOT NULL,
     fecha_entrada DATE NOT NULL,
     fecha_vencimiento DATE NULL,
@@ -196,7 +197,7 @@ CREATE TABLE IF NOT EXISTS r_unidad_bodega (
     id_unidad INT NOT NULL,
     id_bodega INT NOT NULL,
     esta_en_bodega BOOLEAN NOT NULL,
-    CONSTRAINT fk_unidad_bod FOREIGN KEY (id_unidad) REFERENCES unidad(id_unitad),
+    CONSTRAINT fk_unidad_bod FOREIGN KEY (id_unidad) REFERENCES unidad(id_unidad),
     CONSTRAINT fk_bodega_rel FOREIGN KEY (id_bodega) REFERENCES bodega(id_bodega)
 );
 
@@ -212,6 +213,6 @@ CREATE TABLE IF NOT EXISTS r_unidad_detalle_mov (
     id_r_unidadD_detalle_mov INT PRIMARY KEY AUTO_INCREMENT,
     id_unidad INT NOT NULL,
     id_detalle_mov INT NOT NULL,
-    CONSTRAINT fk_unidad_r_detalle FOREIGN KEY (id_unidad) REFERENCES unidad(id_unitad),
+    CONSTRAINT fk_unidad_r_detalle FOREIGN KEY (id_unidad) REFERENCES unidad(id_unidad),
     CONSTRAINT fk_detalle_mov_r_unid FOREIGN KEY (id_detalle_mov) REFERENCES detalle_mov(id_detalle_mov)
 );
