@@ -10,10 +10,7 @@ BEGIN
     BEGIN
         ROLLBACK;
     END;
-
     START TRANSACTION;
-
-        
         UPDATE detalle_requerimiento
         SET 
             fecha_anterior_actualizacion = fecha_actualizacion,
