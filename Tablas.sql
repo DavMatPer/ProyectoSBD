@@ -1,5 +1,6 @@
 CREATE DATABASE IF NOT EXISTS Proyecto_SBD;
 USE Proyecto_SBD;
+-- drop database proyecto_sbd
 
 -- ======================================================
 -- 1. TABLAS DE CONFIGURACIÓN Y CLASIFICACIÓN
