@@ -4,7 +4,98 @@ use proyecto_sbd;
 -- ====================
 -- Views
 -- --------------------
-	
+
+-- -----------------
+-- vista comparativa de precios y proveedores:
+-- Muestra todos los productos ordenados por fecha d comprados y sus precios
+-- para indicar cuales son los proveedores más económicos en las ultimas compras realizadas
+-- -----------------
+
+CREATE OR REPLACE VIEW v_comparativa_precios AS
+SELECT 
+    m.id_material,
+    -- Construcción del nombre según el tipo de material
+    CASE 
+        WHEN m.tipo_material = 'Tuberia' THEN 
+            CONCAT(f.material, ' - Medida: ', caract.medida)
+        WHEN m.tipo_material = 'Soporteria' THEN 
+            CONCAT(s.tipo, ' ', s.medida, ' ', s.material)
+        WHEN m.tipo_material = 'Griferia' THEN 
+            CONCAT(g.tipo, ' ', g.descripcion, ' ', g.medida)
+        WHEN m.tipo_material = 'Consumible' THEN 
+            CONCAT(con.descripcion,' ',  con.medida,  ' ', um.nombre_unidad)
+        ELSE 'Sin Nombre'
+    END AS nombre_material,
+    m.tipo_material,
+    p.nombre_empresa AS proveedor,
+    p.numero_contacto,
+    dc.precio_unitario,
+    c.fecha_compra
+FROM materiales m
+JOIN unidades_medida um ON m.id_unidad_medida = um.id_unidad_medida
+JOIN detalle_compra dc ON m.id_material = dc.id_material
+JOIN compra c ON dc.id_compra = c.id_compra
+JOIN proveedor p ON c.ruc = p.ruc
+-- Joins para obtener detalles específicos del nombre
+LEFT JOIN tuberias_accesorios ta ON m.id_material = ta.id_material
+LEFT JOIN caracteristicas caract ON ta.id_caracteristica = caract.id_caracteristica
+LEFT JOIN familia f ON caract.id_familia = f.id_familia
+LEFT JOIN soporteria s ON m.id_material = s.id_material
+LEFT JOIN griferia g ON m.id_material = g.id_material
+LEFT JOIN consumibles con ON m.id_material = con.id_material
+ORDER BY 
+    m.id_material ASC,        -- Organiza por material
+    dc.precio_unitario ASC,   -- Del más barato al más caro
+    c.fecha_compra DESC;      -- De la fecha más actual a la más antigua
+    
+-- Para revisar ese reporte. Se utiliza la vista y condicionandola para un material en especifico
+Select * from v_comparativa_precios where id_material = 1;
+
+-- ----------------
+-- vista para realizar reporte detallado de obra. 
+-- muestra los materiales que requiere la obra y si faltan o no.
+-- tambien dice si la obra ya está terminada o no
+-- ----------------
+CREATE OR REPLACE VIEW v_reporte_requerimiento_obra AS
+SELECT 
+    o.id_obra AS obra_destino,
+    m.id_material,
+    -- Lógica de construcción de nombre por tipo de material
+    CASE 
+        WHEN m.tipo_material = 'Tuberia' THEN 
+            CONCAT(f.material, ' - Medida: ', caract.medida)
+        WHEN m.tipo_material = 'Soporteria' THEN 
+            CONCAT(s.tipo, ' ', s.medida, ' ', s.material)
+        WHEN m.tipo_material = 'Griferia' THEN 
+            CONCAT(g.tipo, ' ', g.descripcion, ' ', g.medida)
+        WHEN m.tipo_material = 'Consumible' THEN 
+            CONCAT(con.descripcion,' ',  con.medida,  ' ', um.nombre_unidad) 
+        ELSE 'Material sin clasificar'
+    END AS nombre_especifico,
+    m.tipo_material,
+    dr.cantidad AS cantidad_pedida,
+    dr.cantidad_faltante,
+    CASE 
+        WHEN o.estado_obra = 1 THEN 'Terminada' 
+        ELSE 'En Curso' 
+    END AS estado_obra
+FROM detalle_requerimiento dr
+JOIN obra o ON dr.id_obra = o.id_obra
+JOIN materiales m ON dr.id_material = m.id_material
+JOIN unidades_medida um ON um.id_unidad_medida = m.id_unidad_medida 
+-- Joins con las especializaciones para obtener los atributos específicos
+LEFT JOIN tuberias_accesorios ta ON m.id_material = ta.id_material
+LEFT JOIN caracteristicas caract ON ta.id_caracteristica = caract.id_caracteristica
+LEFT JOIN familia f ON caract.id_familia = f.id_familia
+LEFT JOIN soporteria s ON m.id_material = s.id_material
+LEFT JOIN griferia g ON m.id_material = g.id_material
+LEFT JOIN consumibles con ON m.id_material = con.id_material;
+
+-- para realizar el reporte se  puede hacer desde obra
+select * from v_reporte_requerimiento_obra where obra_destino = 1;
+
+-- también se puede buscar todos las obras en curso que necesitan cierto material
+select * from v_reporte_requerimiento_obra where (id_material = 1 OR id_material = 3) AND estado_obra like 'En Curso';
     -- reporte uno 
 -- ====================
 
@@ -127,3 +218,62 @@ BEGIN
 END &
 
 DELIMITER ;
+
+
+-- ===========================
+-- Consultas significativas
+-- ===========================
+
+-- Costo Total  de la obra:
+-- Muestra la obra y el costo de la obra actual. También indica si la obra esta finalizada.
+-- Es util para verificar si la obra dio ganancias o pérdidad
+
+SELECT 
+    o.id_obra,
+    u.nombre AS jefe_obra,
+    o.presupuesto_inicial,
+    -- COALESCE convierte el NULL en 0 para obras sin despachos
+    COALESCE(SUM(dm.cantidad * dc.precio_unitario), 0) AS total_invertido,
+    CASE 
+        WHEN o.estado_obra = 1 THEN 'Terminada'
+        ELSE 'En Curso'
+    END AS estado_actual
+FROM obra o
+JOIN usuario u ON o.id_usuario = u.id_usuario
+LEFT JOIN despacho d ON o.id_obra = d.id_obra
+LEFT JOIN movimientos m ON d.id_movimiento = m.id_movimiento
+LEFT JOIN detalle_mov dm ON m.id_movimiento = dm.id_movimiento
+LEFT JOIN r_unidad_detalle_mov rudm ON dm.id_detalle_mov = rudm.id_detalle_mov
+LEFT JOIN unidad un ON rudm.id_unidad = un.id_unidad
+LEFT JOIN materiales mat ON un.id_material = mat.id_material
+LEFT JOIN (
+    SELECT id_material, precio_unitario 
+    FROM detalle_compra 
+    WHERE id_detalle_compra IN (
+        SELECT MAX(id_detalle_compra) 
+        FROM detalle_compra 
+        GROUP BY id_material
+    )
+) dc ON mat.id_material = dc.id_material
+GROUP BY o.id_obra, u.nombre, o.presupuesto_inicial, o.estado_obra;
+
+-- NIvel de utilización del presupuesto:
+-- Ayuda a que el jefe de obra visualice cuanto dinero queda 
+SELECT 
+    o.id_obra,
+    o.presupuesto_inicial,
+    ROUND(IFNULL(SUM(dm.cantidad * dc.precio_unitario), 0), 2) AS gasto_actual,
+    ROUND((IFNULL(SUM(dm.cantidad * dc.precio_unitario), 0) / o.presupuesto_inicial) * 100, 2) AS porcentaje_utilizacion
+FROM obra o
+LEFT JOIN despacho d ON o.id_obra = d.id_obra
+LEFT JOIN movimientos m ON d.id_movimiento = m.id_movimiento
+LEFT JOIN detalle_mov dm ON m.id_movimiento = dm.id_movimiento
+LEFT JOIN r_unidad_detalle_mov rudm ON dm.id_detalle_mov = rudm.id_detalle_mov
+LEFT JOIN unidad un ON rudm.id_unidad = un.id_unidad
+LEFT JOIN (
+    SELECT id_material, AVG(precio_unitario) as precio_unitario 
+    FROM detalle_compra 
+    GROUP BY id_material
+) dc ON un.id_material = dc.id_material
+GROUP BY o.id_obra;
+
