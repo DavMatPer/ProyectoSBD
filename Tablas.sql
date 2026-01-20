@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS detalle_requerimiento (
     cantidad INT NOT NULL CONSTRAINT chk_cantidad CHECK (cantidad > 0),
     fecha_actualizacion DATE NOT NULL,
     fecha_anterior_actualizacion DATE NOT NULL,
-    cantidad_faltante INT NOT NULL CONSTRAINT chk_cantidad_faltante CHECK (cantidad_faltante >= 0),
+    cantidad_faltante INT NOT NULL,
     CONSTRAINT fk_material_req FOREIGN KEY (id_material) REFERENCES materiales(id_material),
     CONSTRAINT fk_obra_req FOREIGN KEY (id_obra) REFERENCES obra(id_obra),
     CONSTRAINT chk_cantidades CHECK (cantidad >= cantidad_faltante),
